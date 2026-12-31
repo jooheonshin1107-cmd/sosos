@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen OS</title>
+<meta name="claude:search" content="Lumen OS is a small desktop operating system in a web page, with a menu bar, an animated dock and apps for notes, drawing, music, calendar and more. People open and drag windows like on a desktop computer. Its real web browser needs the downloadable version.">
+<style>
+  :root { --glass: #ffffffb8; --win: #f7f7fbee; --bar: #ececf4cc; --ink: #1d1b2e; --dim: #6b6880; --line: #1d1b2e1a; --field: #fff; --accent: #5b5bd6; }
+  [data-theme="dark"] { --glass: #232136a8; --win: #1f1e2df0; --bar: #2b2a3dd8; --ink: #f0eefc; --dim: #a19eb8; --line: #ffffff1c; --field: #15141f; --accent: #8e8cff; }
+  * { box-sizing: border-box; margin: 0; }
+  body { height: 100dvh; overflow: hidden; font: 13.5px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #171433; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { border: 0; background: var(--line); border-radius: 8px; padding: 5px 11px; cursor: pointer; transition: background .15s, transform .1s; }
+  button:hover { filter: brightness(1.1); }
+  button:active { transform: scale(.95); }
+  input, select { background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; min-width: 0; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  code { font-family: ui-monospace, monospace; }
+
+  #wall { position: fixed; inset: 0; overflow: hidden; background: var(--w0); transition: background .6s; }
+  #wall i { position: absolute; width: 75vmax; aspect-ratio: 1; border-radius: 50%; opacity: .8; transition: background .6s; animation: drift 26s ease-in-out infinite alternate; }
+  #wall i:nth-child(1) { left: -25vmax; top: -30vmax; background: radial-gradient(closest-side, var(--w1), transparent); }
+  #wall i:nth-child(2) { right: -28vmax; top: -10vmax; background: radial-gradient(closest-side, var(--w2), transparent); animation-duration: 34s; animation-delay: -9s; }
+  #wall i:nth-child(3) { left: 15vw; bottom: -45vmax; background: radial-gradient(closest-side, var(--w3), transparent); animation-duration: 41s; animation-delay: -17s; }
+  @keyframes drift { to { transform: translate(14vmax, 9vmax) scale(1.25); } }
+  #hello { position: fixed; top: 15vh; left: 0; right: 0; text-align: center; color: #fff; pointer-events: none; text-shadow: 0 2px 24px #0004; }
+  #hello time { display: block; font-size: clamp(64px, 13vw, 132px); font-weight: 200; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  #hello p { font-size: 18px; margin-top: 8px; }
+
+  .glass { background: var(--glass); backdrop-filter: blur(26px) saturate(1.7); -webkit-backdrop-filter: blur(26px) saturate(1.7); border: 1px solid #ffffff2e; }
+  #menubar { position: fixed; top: 0; left: 0; right: 0; height: 30px; display: flex; align-items: center; gap: 2px; padding: 0 8px; z-index: 900000; border-width: 0 0 1px; white-space: nowrap; }
+  #menubar button { background: none; padding: 2px 9px; border-radius: 5px; }
+  #menubar button:hover { background: var(--line); }
+  #appname { font-weight: 700; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }
+  #menubar .grow { flex: 1; }
+  #clock { padding: 0 6px; font-variant-numeric: tabular-nums; }
+
+  #dock { position: fixed; bottom: 8px; left: 50%; translate: -50% 0; display: flex; align-items: flex-end; gap: 6px; padding: 7px 9px; height: 70px; border-radius: 22px; z-index: 900000; max-width: calc(100vw - 12px); }
+  #dock button { --s: 46px; position: relative; flex: none; width: var(--s); height: var(--s); padding: 0; background: none; transition: width .12s ease-out, height .12s ease-out; }
+  #dock button:active { transform: scale(.9); }
+  #dock svg, .tile svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 3px 5px #0003); }
+  #dock button::before { content: attr(data-name); position: absolute; bottom: calc(100% + 14px); left: 50%; translate: -50% 0; padding: 3px 10px; border-radius: 7px; background: #14121fdd; color: #fff; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
+  #dock button:hover::before, #dock button:focus-visible::before { opacity: 1; }
+  #dock button::after { content: ""; position: absolute; bottom: -6px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--ink); opacity: 0; }
+  #dock button.running::after { opacity: .7; }
+  #dock button.bounce { animation: bounce .6s; }
+  @keyframes bounce { 30% { translate: 0 -18px; } 60% { translate: 0 0; } 78% { translate: 0 -6px; } }
+  #appname { flex: none; max-width: 40vw; }
+  @media (max-width: 480px) { #windowmenu { display: none; } }
+  @media (max-width: 720px) { #dock { overflow-x: auto; } #dock button { --s: 44px !important; } #dock button::before { display: none; } }
+
+  .win { position: absolute; display: flex; flex-direction: column; min-width: 260px; min-height: 200px; max-width: 100vw; max-height: calc(100dvh - 30px); resize: both; overflow: hidden; background: var(--win); backdrop-filter: blur(30px); border: 1px solid #ffffff30; border-radius: 13px; box-shadow: 0 10px 30px #0004; transition: box-shadow .25s; }
+  .win.front { box-shadow: 0 28px 70px #0007; }
+  .win.max { left: 0 !important; top: 30px !important; width: 100vw !important; height: calc(100dvh - 30px - 86px) !important; resize: none; }
+  .win.gliding { transition: left .28s, top .28s, width .28s, height .28s; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 38px; flex: none; background: var(--bar); cursor: grab; user-select: none; touch-action: none; }
+  .lights { display: flex; gap: 8px; width: 60px; }
+  .lights button { width: 13px; height: 13px; padding: 0; border-radius: 50%; font-size: 10px; line-height: 13px; color: transparent; background: #ff6159; }
+  .lights button:nth-child(2) { background: #ffbd2e; }
+  .lights button:nth-child(3) { background: #2aca44; }
+  .lights:hover button, .lights button:focus-visible { color: #0009; }
+  .win:not(.front) .lights button { background: #8886; }
+  .bar b { flex: 1; text-align: center; margin-right: 68px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .tools { display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: var(--bar); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tools > input:not([type]), .tools > select { flex: 1; }
+  .scroll { flex: 1; overflow: auto; padding: 14px; }
+  .pad { flex: 1; resize: none; background: var(--field); border: 0; padding: 16px 20px; line-height: 1.7; }
+  .empty { margin: auto; text-align: center; color: var(--dim); padding: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; align-content: start; }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; padding: 8px 4px; overflow-wrap: anywhere; text-align: center; }
+  .tile:hover { background: var(--line); }
+  .tile svg { width: 56px; height: 56px; }
+  .tile img { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 8px; background: #fff; box-shadow: 0 3px 10px #0003; }
+
+  .view { flex: 1; position: relative; min-height: 0; background: #fff; overflow: hidden; }
+  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .view textarea { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; }
+  .msg { position: absolute; left: 8px; right: 8px; top: 8px; z-index: 2; padding: 8px 12px; border-radius: 8px; background: #8f2d3d; color: #fff; }
+  .msg:empty { display: none; }
+  .start { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; text-align: center; background: var(--win); overflow: auto; }
+  .start[hidden] { display: none; }
+  .start h2 { font-size: 24px; font-weight: 600; }
+  .start div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+  .term { flex: 1; overflow: auto; background: #100f1af2; color: #e6e3ff; padding: 12px; font-family: ui-monospace, monospace; white-space: pre-wrap; }
+  .term input { width: 75%; background: none; border: 0; outline: 0; padding: 0; font: inherit; color: inherit; }
+  .calc { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1.6fr repeat(5, 1fr); gap: 7px; padding: 10px; }
+  .calc output { grid-column: 1 / -1; align-self: end; text-align: right; font-size: 40px; font-weight: 300; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .calc button { font-size: 19px; border-radius: 14px; }
+  .calc .op { background: var(--accent); color: #fff; }
+  .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .month small { color: var(--dim); }
+  .month button { min-height: 40px; background: none; position: relative; }
+  .month button.today { background: var(--accent); color: #fff; }
+  .month button.picked { box-shadow: inset 0 0 0 2px var(--accent); }
+  .month button.has::after { content: ""; position: absolute; bottom: 4px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: #ff7a9c; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .big { font-size: 44px; font-weight: 200; text-align: center; font-variant-numeric: tabular-nums; }
+  .center { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 14px; }
+  .sketch { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px; }
+  .sketch canvas { max-width: 100%; max-height: 100%; background: #fff; border-radius: 10px; box-shadow: 0 4px 18px #0003; touch-action: none; cursor: crosshair; }
+  .swatch { width: 22px; height: 22px; border-radius: 50%; padding: 0; }
+  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--win), 0 0 0 4px var(--accent); }
+  .eq { display: flex; gap: 4px; height: 90px; align-items: flex-end; justify-content: center; }
+  .eq i { width: 9px; height: 100%; border-radius: 5px; background: linear-gradient(#ff9ec0, #7c6cff); transform-origin: bottom; transform: scaleY(.08); }
+
+  .pop { position: fixed; z-index: 1000001; padding: 6px; border-radius: 12px; min-width: 210px; box-shadow: 0 14px 40px #0005; display: grid; gap: 2px; animation: pop .16s ease-out; }
+  .pop > button { background: none; text-align: left; border-radius: 6px; }
+  .pop > button:hover { background: var(--accent); color: #fff; }
+  .pop label { display: grid; gap: 4px; padding: 6px 8px; }
+  @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(-6px); } }
+  dialog { border-radius: 16px; padding: 18px; width: min(440px, 92vw); color: inherit; box-shadow: 0 30px 80px #0006; }
+  dialog[open] { animation: pop .2s ease-out; }
+  dialog::backdrop { background: #0c0a1a55; }
+  dialog form { display: grid; gap: 12px; }
+  dialog menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; }
+  dialog .primary { background: var(--accent); color: #fff; }
+  #launch { position: fixed; inset: 0; z-index: 800000; display: flex; align-items: center; justify-content: center; padding: 40px 16px 96px; background: #14102a66; backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); animation: zoom .25s ease-out; overflow: auto; }
+  #launch .grid { width: min(640px, 100%); margin: auto; color: #fff; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  #launch svg { width: 68px; height: 68px; }
+  @keyframes zoom { from { opacity: 0; transform: scale(1.12); } }
+  #toast { position: fixed; top: 40px; right: 10px; z-index: 1000002; padding: 12px 16px; border-radius: 14px; max-width: 300px; box-shadow: 0 10px 30px #0004; transition: translate .35s, opacity .35s; translate: 120% 0; opacity: 0; pointer-events: none; }
+  #toast.show { translate: 0 0; opacity: 1; }
+  #dim { position: fixed; inset: 0; z-index: 2000000; background: #000; pointer-events: none; opacity: 0; }
+  #boot { position: fixed; inset: 0; z-index: 2000001; display: grid; place-content: center; justify-items: center; gap: 26px; background: #0d0b1c; color: #fff; pointer-events: none; animation: gone .5s 1.1s forwards; }
+  #boot b { font-size: 30px; font-weight: 300; }
+  #boot i { width: 170px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, #fff 50%, #fff3 0) 100% 0 / 200% 100%; animation: load 1s ease-in-out forwards; }
+  @keyframes load { to { background-position: 0 0; } }
+  @keyframes gone { to { opacity: 0; visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; } #wall i { animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="wall" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="hello"><time></time><p></p></div>
+<header id="menubar" class="glass">
+  <button id="system" aria-label="System menu">✦</button><span id="appname">Lumen</span><button id="filemenu">File</button><button id="windowmenu">Window</button>
+  <span class="grow"></span><button id="search" aria-label="Search">⌕ Search</button><button id="control" aria-label="Control center">◐</button><time id="clock"></time>
+</header>
+<nav id="dock" class="glass" aria-label="Dock"></nav>
+<div id="toast" class="glass" role="status"></div>
+<div id="dim"></div>
+<div id="boot" aria-hidden="true"><b>✦ Lumen</b><i></i></div>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motion = (el, frames, duration, easing = 'cubic-bezier(.2,.8,.2,1)') => el.animate(frames, { duration: calm ? 1 : duration, easing });
+
+// Saved in this browser's storage; kept in memory if storage is blocked.
+const memory = {};
+const store = {
+  get(key, fallback) { try { return memory[key] ?? JSON.parse(localStorage.getItem('lumen.' + key)) ?? fallback; } catch { return memory[key] ?? fallback; } },
+  set(key, value) { try { localStorage.setItem('lumen.' + key, JSON.stringify(value)); delete memory[key]; } catch { memory[key] = value; } },
+};
+const files = {
+  all() {
+    const all = store.get('files', null);
+    return all && Object.keys(all).length ? all : { 'welcome.txt': 'Welcome to Lumen OS.\n\nPress Ctrl+K (or ⌘K) to search.\nNotes save as you type.' };
+  },
+  save: f => store.set('files', f),
+};
+
+/* ---------- Icons (our own) ---------- */
+let gradient = 0;
+function icon(name) {
+  const [from, to, glyph] = ICONS[name], id = 'g' + (++gradient);
+  const svg = make('span');
+  svg.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect x="2" y="2" width="44" height="44" rx="12" fill="url(#${id})"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${glyph}</g></svg>`;
+  return svg.firstChild;
+}
+const ICONS = {
+  apps: ['#c9c7e8', '#77749c', '<path d="M14 14h6v6h-6zM28 14h6v6h-6zM14 28h6v6h-6zM28 28h6v6h-6z"/>'],
+  files: ['#7fd4ff', '#2a7de1', '<path d="M12 16h9l3 4h12v14H12z"/>'],
+  browser: ['#6ff0d0', '#1486c9', '<circle cx="24" cy="24" r="12"/><path d="M12 24h24M24 12c-7 7-7 17 0 24 7-7 7-17 0-24"/>'],
+  notes: ['#ffe58a', '#f2a93b', '<path d="M15 16h18M15 24h18M15 32h11"/>'],
+  calendar: ['#ff9d9d', '#e0476a', '<path d="M13 15h22v20H13zM13 22h22M19 11v7M29 11v7"/>'],
+  calculator: ['#8b89a6', '#3d3b52', '<path d="M14 17h8M18 13v8M27 17h8M15 29l6 6M21 29l-6 6M27 30h8M27 35h8"/>'],
+  clock: ['#4a4766', '#17152a', '<circle cx="24" cy="24" r="12"/><path d="M24 17v7l5 4"/>'],
+  sketch: ['#ffa8d8', '#a35cf0', '<path d="M14 34l3-9 14-13 6 6-14 13zM28 15l6 6"/>'],
+  photos: ['#ffd19a', '#f2647c', '<path d="M12 15h24v19H12zM13 32l8-8 6 6 4-4 5 5"/><circle cx="30" cy="21" r="1.6"/>'],
+  music: ['#c5a6ff', '#6a48e0', '<path d="M20 32V15l14-3v17"/><circle cx="16" cy="32" r="4"/><circle cx="30" cy="29" r="4"/>'],
+  terminal: ['#3b3953', '#0d0c17', '<path d="M14 17l7 7-7 7M25 32h10"/>'],
+  settings: ['#dcdce8', '#83829a', '<path d="M13 16h22M13 24h22M13 32h22"/><circle cx="29" cy="16" r="3" fill="#83829a"/><circle cx="19" cy="24" r="3" fill="#83829a"/><circle cx="27" cy="32" r="3" fill="#83829a"/>'],
+};
+
+/* ---------- Windows ---------- */
+let z = 1, opened = 0;
+const windows = new Set();
+const front = () => [...windows].filter(w => !w.hidden).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
+function refresh() {
+  const top = front();
+  windows.forEach(w => w.el.classList.toggle('front', w === top));
+  $('#appname').textContent = top ? APPS[top.app].name : 'Lumen';
+  document.querySelectorAll('#dock [data-app]').forEach(b => b.classList.toggle('running', [...windows].some(w => w.app === b.dataset.app)));
+  $('#hello').style.visibility = top ? 'hidden' : '';
+}
+// Offset from a window's middle to its dock icon, for minimize and restore.
+function toDock(win) {
+  const a = win.el.getBoundingClientRect(), b = $(`#dock [data-app="${win.app}"]`).getBoundingClientRect();
+  return `translate(${b.x + b.width / 2 - a.x - a.width / 2}px, ${b.y - a.y - a.height / 2}px) scale(.08)`;
+}
+
+function createWindow(app, width, height) {
+  const el = make('section', { className: 'win' });
+  el.setAttribute('aria-label', APPS[app].name);
+  el.innerHTML = '<header class="bar"><span class="lights"><button aria-label="Close">×</button><button aria-label="Minimize">−</button><button aria-label="Zoom">+</button></span><b></b></header><div class="body"></div>';
+  const offset = (opened++ % 6) * 26;
+  const w = Math.min(width, innerWidth), h = Math.min(height, innerHeight - 116);
+  Object.assign(el.style, { width: w + 'px', height: h + 'px',
+    left: Math.max(0, Math.min((innerWidth - w) / 2 - 60 + offset, innerWidth - w)) + 'px',
+    top: Math.max(30, Math.min(48 + offset, innerHeight - 86 - h)) + 'px' });
+  document.body.append(el);
+
+  const cleanups = [];
+  const win = { app, el, body: $('.body', el), hidden: false, onclose: f => cleanups.push(f), setTitle: t => $('b', el).textContent = t };
+  win.focus = () => {
+    if (win.hidden) { win.hidden = false; el.style.display = ''; motion(el, [{ transform: toDock(win), opacity: 0 }, { transform: 'none', opacity: 1 }], 380); }
+    if (+el.style.zIndex !== z) el.style.zIndex = ++z;
+    refresh();
+  };
+  win.minimize = () => {
+    if (win.hidden) return;
+    win.hidden = true;
+    motion(el, [{ transform: 'none', opacity: 1 }, { transform: toDock(win), opacity: 0 }], 360, 'cubic-bezier(.5,0,.8,.4)').finished.then(() => { if (win.hidden) el.style.display = 'none'; });
+    refresh();
+  };
+  win.zoom = () => { el.classList.add('gliding'); el.classList.toggle('max'); setTimeout(() => el.classList.remove('gliding'), 300); };
+  win.close = () => {
+    if (!windows.delete(win)) return;
+    cleanups.forEach(f => f());
+    el.style.pointerEvents = 'none';
+    motion(el, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.9)', opacity: 0 }], 170).finished.then(() => el.remove());
+    refresh();
+  };
+  const [close, min, max] = el.querySelectorAll('.lights button');
+  close.onclick = win.close; min.onclick = win.minimize; max.onclick = win.zoom;
+  el.addEventListener('pointerdown', e => { if (!e.target.closest('.lights')) win.focus(); }, true);
+
+  const bar = $('.bar', el);
+  bar.ondblclick = e => { if (!e.target.closest('button')) win.zoom(); };
+  bar.onpointerdown = e => {
+    if (e.target.closest('button') || el.classList.contains('max')) return;
+    const dx = e.clientX - el.offsetLeft, dy = e.clientY - el.offsetTop;
+    bar.setPointerCapture(e.pointerId);
+    bar.onpointermove = m => {
+      el.style.left = Math.min(innerWidth - 60, Math.max(60 - el.offsetWidth, m.clientX - dx)) + 'px';
+      el.style.top = Math.min(innerHeight - 110, Math.max(30, m.clientY - dy)) + 'px';
+    };
+    bar.onlostpointercapture = () => bar.onpointermove = null;
+  };
+  windows.add(win);
+  win.setTitle(APPS[app].name);
+  win.focus();
+  motion(el, [{ transform: 'scale(.86) translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 300);
+  return win;
+}
+
+// Open an app, or bring back the window it already has.
+function launch(app, arg) {
+  const existing = [...windows].filter(w => w.app === app).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
+  if (existing && !arg) return existing.focus();
+  if (existing && app !== 'browser') existing.close();
+  const dock = $(`#dock [data-app="${app}"]`);
+  dock.classList.remove('bounce'); void dock.offsetWidth; dock.classList.add('bounce');
+  APPS[app].open(arg);
+}
+
+/* ---------- Menus, dialogs, notifications ---------- */
+let pop;
+const closePop = () => { pop?.remove(); pop = null; };
+function popover(anchor, children) {
+  const same = pop?.anchor === anchor;
+  closePop();
+  if (same) return;
+  pop = make('div', { className: 'pop glass' }, ...children);
+  pop.anchor = anchor;
+  document.body.append(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.top = r.bottom + 4 + 'px';
+  pop.style.left = Math.max(6, Math.min(r.left, innerWidth - pop.offsetWidth - 6)) + 'px';
+}
+const item = (label, run) => make('button', { textContent: label, onclick: () => { closePop(); run(); } });
+addEventListener('pointerdown', e => { if (pop && !pop.contains(e.target) && !pop.anchor.contains(e.target)) closePop(); }, true);
+
+function dialog(...children) {
+  const d = make('dialog', { className: 'glass' }, ...children);
+  d.onclose = () => d.remove();
+  document.body.append(d);
+  d.showModal();
+  return d;
+}
+// Confirm (no value) or text prompt (with value). Resolves to null when cancelled.
+function ask(message, value) {
+  return new Promise(resolve => {
+    const input = value === undefined ? null : make('input', { value, ariaLabel: message });
+    const form = make('form', { method: 'dialog' }, make('b', { textContent: message }), ...(input ? [input] : []),
+      make('menu', {}, make('button', { type: 'button', textContent: 'Cancel', onclick: e => e.target.closest('dialog').close('no') }), make('button', { value: 'yes', textContent: 'OK', className: 'primary' })));
+    const d = dialog(form);
+    form.onsubmit = e => { e.preventDefault(); d.close(e.submitter?.value || 'yes'); };
+    d.addEventListener('close', () => resolve(d.returnValue === 'yes' ? (input ? input.value : true) : null));
+    input?.select();
+  });
+}
+let toastTimer;
+function toast(text) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+/* ---------- Browser ---------- */
+function browser(arg = {}) {
+  const { url, popup } = arg;
+  const win = createWindow('browser', 1000, 660);
+  win.body.innerHTML = `
+    <form class="tools" onsubmit="return false"><button type="button" data-a="back" aria-label="Back">‹</button><button type="button" data-a="forward" aria-label="Forward">›</button>
+      <button type="button" data-a="reload" aria-label="Reload">⟳</button><input aria-label="Address or search" placeholder="Search or enter address" autocomplete="off" spellcheck="false"></form>
+    <div class="view"><canvas></canvas><textarea aria-label="Page keyboard input" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea><div class="start"></div><div class="msg" role="alert"></div></div>`;
+  const view = $('.view', win.body), canvas = $('canvas', view), ta = $('textarea', view), msg = $('.msg', view), address = $('input', win.body);
+  const ctx = canvas.getContext('2d');
+  const start = $('.start', view);
+  let ws, connected = false;
+  const offline = () => {
+    start.hidden = false;
+    start.innerHTML = '<h2>The browser needs its server</h2><p>This page is only a preview. Run <code>npm start</code> from lumen-os.zip, or use Codespaces, to browse real websites.</p>';
+  };
+  start.innerHTML = '<h2>Where to?</h2><div></div>';
+  for (const [label, address] of [['DuckDuckGo', 'duckduckgo.com'], ['Wikipedia', 'wikipedia.org'], ['YouTube', 'youtube.com'], ['GitHub', 'github.com']])
+    $('div', start).append(make('button', { textContent: label, onclick: () => send({ type: 'go', url: address }) }));
+  try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${popup ? '?popup=' + popup : ''}`); }
+  catch { offline(); return; }
+  const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
+  const resize = () => view.clientWidth && send({ type: 'resize', width: view.clientWidth, height: view.clientHeight });
+  let resizeTimer, frame = 0, drawn = 0;
+  const observer = new ResizeObserver(() => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });
+
+  ws.onopen = () => { connected = true; resize(); observer.observe(view); if (url) send({ type: 'go', url }); else if (!popup) address.focus(); };
+  ws.onclose = () => { if (!connected) offline(); else if (windows.has(win)) msg.textContent = 'This tab was closed or the server stopped. Close the window and open a new one.'; };
+  ws.onmessage = async ({ data }) => {
+    if (data instanceof Blob) {
+      const n = ++frame, image = await createImageBitmap(data);
+      if (n < drawn) return;
+      drawn = n;
+      if (canvas.width !== image.width || canvas.height !== image.height) { canvas.width = image.width; canvas.height = image.height; }
+      ctx.drawImage(image, 0, 0);
+      return;
+    }
+    const m = JSON.parse(data);
+    if (m.type === 'state') {
+      msg.textContent = '';
+      start.hidden = m.url !== 'about:blank';
+      if (document.activeElement !== address) address.value = m.url === 'about:blank' ? '' : m.url;
+      win.setTitle(m.title && m.title !== 'about:blank' ? m.title : 'Browser');
+    } else if (m.type === 'popup') browser({ popup: m.id });
+    else if (m.type === 'error') msg.textContent = m.message;
+    else if (m.type === 'dialog') {
+      const answer = await ask('The page says: ' + (m.message || 'Leave this page?'), m.kind === 'prompt' ? m.value : undefined);
+      send({ type: 'dialog', accept: answer !== null, text: typeof answer === 'string' ? answer : undefined });
+    }
+  };
+  win.onclose(() => { observer.disconnect(); ws.close(); });
+
+  $('form', win.body).onsubmit = e => { e.preventDefault(); msg.textContent = ''; if (address.value.trim()) { send({ type: 'go', url: address.value }); address.blur(); ta.focus(); } };
+  win.body.querySelectorAll('[data-a]').forEach(b => b.onclick = () => send({ type: b.dataset.a }));
+
+  const mods = e => (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
+  const point = e => {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
+  };
+  const mouse = (type, e, extra) => send({ type: 'mouse', event: { type, ...point(e), modifiers: mods(e), ...extra } });
+  const names = ['left', 'middle', 'right'];
+  canvas.onmousedown = e => { e.preventDefault(); ta.focus(); mouse('mousePressed', e, { button: names[e.button], buttons: e.buttons, clickCount: e.detail || 1 }); };
+  canvas.onmouseup = e => mouse('mouseReleased', e, { button: names[e.button], buttons: e.buttons, clickCount: e.detail || 1 });
+  canvas.onmousemove = e => mouse('mouseMoved', e, { button: e.buttons & 1 ? 'left' : 'none', buttons: e.buttons });
+  canvas.oncontextmenu = e => e.preventDefault();
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 40 : 1;
+    mouse('mouseWheel', e, { deltaX: e.deltaX * unit, deltaY: e.deltaY * unit });
+  }, { passive: false });
+  let touch; // taps arrive as mouse events; swipes need translating into scrolls
+  canvas.ontouchstart = e => touch = e.touches[0];
+  canvas.ontouchmove = e => {
+    const t = e.touches[0];
+    mouse('mouseWheel', t, { deltaX: touch.clientX - t.clientX, deltaY: touch.clientY - t.clientY });
+    touch = t;
+  };
+
+  const editing = { a: 'selectAll', c: 'copy', x: 'cut', z: 'undo' };
+  const key = (type, e, extra) => send({ type: 'key', event: { type, key: e.key, code: e.code, windowsVirtualKeyCode: e.keyCode, modifiers: mods(e), ...extra } });
+  ta.onkeydown = e => {
+    if (e.isComposing || e.keyCode === 229) return; // IME (Korean, Japanese, Chinese) goes through composition events
+    const command = (e.ctrlKey && !e.altKey) || e.metaKey;
+    if (command && e.key.toLowerCase() === 'v') return; // let the paste event fire
+    e.preventDefault();
+    const text = e.key === 'Enter' ? '\r' : (!command && e.key.length === 1 ? e.key : undefined);
+    const commands = e.metaKey && editing[e.key] ? [editing[e.key]] : undefined; // Mac shortcuts
+    key(text ? 'keyDown' : 'rawKeyDown', e, { text, commands });
+  };
+  ta.onkeyup = e => { if (!e.isComposing && e.keyCode !== 229) key('keyUp', e); };
+  const type = text => { if (text) send({ type: 'text', text }); ta.value = ''; };
+  ta.addEventListener('compositionupdate', e => send({ type: 'compose', text: e.data }));
+  ta.addEventListener('compositionend', e => type(e.data));
+  ta.oninput = e => { if (!e.isComposing) type(ta.value); };
+  ta.onpaste = e => { e.preventDefault(); type(e.clipboardData.getData('text')); };
+}
+
+/* ---------- Notes ---------- */
+function notes(name) {
+  const win = createWindow('notes', 520, 420);
+  win.body.innerHTML = '<div class="tools"><select aria-label="File"></select><button data-new>New</button><button data-del>Delete</button></div><textarea class="pad" aria-label="Note text"></textarea>';
+  const select = $('select', win.body), pad = $('textarea', win.body);
+  const list = pick => {
+    const all = files.all();
+    select.replaceChildren(...Object.keys(all).map(n => new Option(n)));
+    select.value = Object.hasOwn(all, pick) ? pick : Object.keys(all)[0];
+    pad.value = all[select.value];
+    win.setTitle(select.value);
+  };
+  select.onchange = () => list(select.value);
+  pad.onfocus = () => list(select.value); // pick up edits made elsewhere
+  pad.oninput = () => files.save({ ...files.all(), [select.value]: pad.value });
+  $('[data-new]', win.body).onclick = async () => {
+    const chosen = (await ask('Name the new note', 'note.txt'))?.trim();
+    if (!chosen) return;
+    const all = files.all();
+    if (!Object.hasOwn(all, chosen)) files.save({ ...all, [chosen]: '' });
+    list(chosen);
+  };
+  $('[data-del]', win.body).onclick = async () => {
+    if (!await ask(`Delete ${select.value}?`)) return;
+    const all = files.all();
+    delete all[select.value];
+    files.save(all);
+    list();
+  };
+  list(name);
+}
+
+/* ---------- Files and Photos ---------- */
+function filesApp() {
+  const win = createWindow('files', 540, 380);
+  const grid = make('div', { className: 'grid' });
+  win.body.append(make('div', { className: 'scroll' }, grid));
+  const tile = (art, label, run) => make('button', { className: 'tile', onclick: run }, art, make('span', { textContent: label }));
+  const draw = () => grid.replaceChildren(
+    ...Object.keys(files.all()).map(n => tile(icon('notes'), n, () => launch('notes', n))),
+    ...store.get('photos', []).map((p, i) => tile(make('img', { src: p, alt: '' }), `sketch ${i + 1}.jpg`, () => launch('photos', p))));
+  win.el.addEventListener('pointerenter', draw);
+  draw();
+}
+
+function photos(show) {
+  const win = createWindow('photos', 560, 420);
+  const area = make('div', { className: 'scroll' });
+  win.body.append(area);
+  const grid = () => {
+    const all = store.get('photos', []);
+    if (!all.length) return area.replaceChildren(make('div', { className: 'empty' }, make('p', { textContent: 'Your saved drawings appear here.' }), make('button', { textContent: 'Open Sketch', onclick: () => launch('sketch') })));
+    area.replaceChildren(make('div', { className: 'grid' }, ...all.map((src, i) => make('button', { className: 'tile', onclick: () => one(src) }, make('img', { src, alt: `Sketch ${i + 1}` })))));
+  };
+  const one = src => area.replaceChildren(
+    make('div', { className: 'center' }, make('button', { textContent: 'All photos', onclick: grid }),
+      make('button', { textContent: 'Delete', onclick: async () => { if (await ask('Delete this drawing?')) { store.set('photos', store.get('photos', []).filter(p => p !== src)); grid(); } } })),
+    make('img', { src, alt: 'Drawing', style: 'width:100%;border-radius:10px;background:#fff' }));
+  show ? one(show) : grid();
+}
+
+/* ---------- Sketch ---------- */
+function sketch() {
+  const win = createWindow('sketch', 640, 480);
+  const canvas = make('canvas', { width: 800, height: 500, ariaLabel: 'Drawing canvas' }), ctx = canvas.getContext('2d');
+  const clear = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 800, 500); };
+  clear();
+  let color = '#1d1b2e';
+  const size = make('input', { type: 'range', min: 2, max: 36, value: 6, ariaLabel: 'Brush size' });
+  const swatches = ['#1d1b2e', '#e0476a', '#f2a93b', '#2fae7a', '#2a7de1', '#8a4fe0', '#ffffff'].map(c => {
+    const b = make('button', { className: 'swatch', ariaLabel: c === '#ffffff' ? 'Eraser' : 'Color ' + c, ariaPressed: c === color });
+    b.style.background = c;
+    b.onclick = () => { color = c; swatches.forEach(s => s.ariaPressed = s === b); };
+    return b;
+  });
+  win.body.append(make('div', { className: 'tools' }, ...swatches, size,
+    make('button', { textContent: 'Clear', onclick: clear }),
+    make('button', { textContent: 'Save', onclick: () => { store.set('photos', [canvas.toDataURL('image/jpeg', .75), ...store.get('photos', [])].slice(0, 12)); toast('Saved to Photos'); } })),
+    make('div', { className: 'sketch' }, canvas));
+  const point = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * 800 / r.width, (e.clientY - r.top) * 500 / r.height]; };
+  let last;
+  const line = e => {
+    const next = point(e);
+    Object.assign(ctx, { strokeStyle: color, lineWidth: size.value, lineCap: 'round', lineJoin: 'round' });
+    ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...next); ctx.stroke();
+    last = next;
+  };
+  canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); last = point(e); line(e); };
+  canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) line(e); };
+}
+
+/* ---------- Calculator ---------- */
+function calculator() {
+  const win = createWindow('calculator', 290, 440);
+  const grid = make('div', { className: 'calc', tabIndex: 0 }), out = make('output', { textContent: '0' });
+  grid.append(out);
+  let value = '0', total = null, op = null, fresh = true;
+  const apply = (a, b) => ({ '+': a + b, '−': a - b, '×': a * b, '÷': a / b })[op];
+  const format = n => Number.isFinite(n) ? String(+n.toPrecision(12)) : 'Error';
+  const press = k => {
+    if (/^\d$/.test(k)) { value = fresh || value === '0' ? k : (value.length < 15 ? value + k : value); fresh = false; }
+    else if (k === '.') { if (fresh) value = '0.'; else if (!value.includes('.')) value += '.'; fresh = false; }
+    else if (k === 'C') { value = '0'; total = op = null; fresh = true; }
+    else if (k === '±') value = format(-value);
+    else if (k === '%') value = format(value / 100);
+    else if (k === '⌫') value = fresh ? value : value.slice(0, -1) || '0';
+    else { // an operator or =
+      if (op && (!fresh || k === '=')) value = format(apply(total, +value));
+      total = +value; op = k === '=' ? null : k; fresh = true;
+    }
+    out.textContent = value;
+  };
+  for (const k of ['C', '±', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', '.', '⌫', '='])
+    grid.append(make('button', { textContent: k, className: '÷×−+='.includes(k) ? 'op' : '', onclick: () => press(k) }));
+  grid.onkeydown = e => {
+    const k = { '/': '÷', '*': '×', '-': '−', Enter: '=', Backspace: '⌫', Escape: 'C' }[e.key] || e.key;
+    if (/^[\d.+=%÷×−⌫C]$/.test(k)) { e.preventDefault(); press(k); }
+  };
+  win.body.append(grid);
+  grid.focus();
+}
+
+/* ---------- Calendar ---------- */
+function calendar() {
+  const win = createWindow('calendar', 400, 520);
+  const area = make('div', { className: 'scroll' });
+  win.body.append(area);
+  const key = d => d.toLocaleDateString('en-CA');
+  let picked = new Date(), month = new Date(picked.getFullYear(), picked.getMonth(), 1);
+  const move = n => { month = new Date(month.getFullYear(), month.getMonth() + n, 1); draw(); };
+  const draw = () => {
+    const events = store.get('events', {}), grid = make('div', { className: 'month' });
+    grid.append(...['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => make('small', { textContent: d })));
+    for (let i = 0; i < month.getDay(); i++) grid.append(make('span'));
+    const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    for (let n = 1; n <= days; n++) {
+      const d = new Date(month.getFullYear(), month.getMonth(), n), k = key(d);
+      grid.append(make('button', { textContent: n, className: [k === key(new Date()) && 'today', k === key(picked) && 'picked', events[k]?.length && 'has'].filter(Boolean).join(' '), onclick: () => { picked = d; draw(); } }));
+    }
+    const day = key(picked), input = make('input', { placeholder: 'New event', ariaLabel: 'New event', style: 'flex:1' });
+    const save = list => { store.set('events', { ...events, [day]: list }); draw(); };
+    const form = make('form', { className: 'center' }, input, make('button', { textContent: 'Add' }));
+    form.onsubmit = e => { e.preventDefault(); if (input.value.trim()) save([...(events[day] || []), input.value.trim()]); };
+    area.replaceChildren(
+      make('div', { className: 'row' }, make('button', { textContent: '‹', ariaLabel: 'Previous month', onclick: () => move(-1) }),
+        make('b', { textContent: month.toLocaleDateString('en', { month: 'long', year: 'numeric' }) }),
+        make('button', { textContent: '›', ariaLabel: 'Next month', onclick: () => move(1) })),
+      grid, form,
+      ...(events[day] || []).map((text, i) => make('div', { className: 'row' }, make('span', { textContent: text }), make('button', { textContent: 'Remove', onclick: () => save(events[day].filter((_, j) => j !== i)) }))));
+  };
+  draw();
+}
+
+/* ---------- Clock ---------- */
+function clockApp() {
+  const win = createWindow('clock', 340, 540);
+  const area = make('div', { className: 'scroll' });
+  area.innerHTML = `<svg viewBox="-50 -50 100 100" style="width:180px;display:block;margin:0 auto" role="img" aria-label="Analog clock">
+      <circle r="48" fill="var(--field)" stroke="var(--line)" stroke-width="2"/>
+      ${Array.from({ length: 12 }, (_, i) => `<path d="M0-44v5" stroke="var(--dim)" stroke-width="1.5" transform="rotate(${i * 30})"/>`).join('')}
+      <path data-h d="M0 4V-24" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><path data-m d="M0 5V-35" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+      <path data-s d="M0 9V-40" stroke="#ff5d7a" stroke-width="1"/><circle r="2.5" fill="#ff5d7a"/></svg>
+    <p style="margin-top:14px;text-align:center">Stopwatch</p><div class="big" data-watch>0:00.0</div><div class="center"><button data-go>Start</button><button data-reset>Reset</button></div>
+    <p style="text-align:center">Timer</p><div class="big" data-left>0:00</div><div class="center"><button data-min="1">1 min</button><button data-min="5">5 min</button><button data-min="25">25 min</button><button data-stop>Cancel</button></div>`;
+  win.body.append(area);
+  let since = null, banked = 0, ends = null;
+  const q = s => $(s, area), mmss = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+  const tick = () => {
+    const d = new Date(), s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60;
+    q('[data-s]').setAttribute('transform', `rotate(${s * 6})`);
+    q('[data-m]').setAttribute('transform', `rotate(${m * 6})`);
+    q('[data-h]').setAttribute('transform', `rotate(${(d.getHours() % 12 + m / 60) * 30})`);
+    const run = banked + (since ? Date.now() - since : 0);
+    q('[data-watch]').textContent = `${mmss(run)}.${Math.floor(run / 100) % 10}`;
+    if (ends && Date.now() >= ends) { ends = null; toast('Timer finished'); }
+    q('[data-left]').textContent = mmss(ends ? ends - Date.now() + 999 : 0);
+  };
+  const timer = setInterval(tick, 100);
+  win.onclose(() => clearInterval(timer));
+  q('[data-go]').onclick = e => {
+    if (since) { banked += Date.now() - since; since = null; } else since = Date.now();
+    e.target.textContent = since ? 'Pause' : 'Start';
+  };
+  q('[data-reset]').onclick = () => { banked = 0; since = null; q('[data-go]').textContent = 'Start'; };
+  area.querySelectorAll('[data-min]').forEach(b => b.onclick = () => ends = Date.now() + b.dataset.min * 60000);
+  q('[data-stop]').onclick = () => ends = null;
+  tick();
+}
+
+/* ---------- Music: soft chords made on the spot ---------- */
+function music() {
+  const win = createWindow('music', 360, 440);
+  const tracks = {
+    'Slow Tide': [[220, 277.2, 329.6, 415.3], [185, 220, 277.2, 329.6], [146.8, 220, 277.2, 370], [164.8, 246.9, 311.1, 370]],
+    'Paper Lanterns': [[261.6, 329.6, 392, 493.9], [220, 261.6, 329.6, 392], [174.6, 261.6, 329.6, 440], [196, 246.9, 293.7, 440]],
+    'Night Train': [[146.8, 174.6, 220, 261.6], [116.5, 174.6, 220, 293.7], [130.8, 196, 233.1, 329.6], [110, 164.8, 196, 261.6]],
+  };
+  const eq = make('div', { className: 'eq' }, ...Array.from({ length: 18 }, () => make('i')));
+  const title = make('div', { className: 'big', textContent: 'Music', style: 'font-size:28px' });
+  let audio, analyser, volume, timer, frame, playing = null, step = 0;
+  const chord = () => {
+    const now = audio.currentTime;
+    tracks[playing][step++ % 4].forEach((hz, i) => {
+      const osc = new OscillatorNode(audio, { type: i ? 'triangle' : 'sine', frequency: hz }), gain = new GainNode(audio, { gain: 0 });
+      gain.gain.setValueAtTime(0, now + i * .12);
+      gain.gain.linearRampToValueAtTime(.11, now + i * .12 + .5);
+      gain.gain.exponentialRampToValueAtTime(.001, now + 3.6);
+      osc.connect(gain).connect(volume);
+      osc.start(now + i * .12); osc.stop(now + 3.7);
+    });
+  };
+  const bars = () => {
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(data);
+    [...eq.children].forEach((bar, i) => bar.style.transform = `scaleY(${Math.max(.08, data[i + 2] / 255)})`);
+    frame = requestAnimationFrame(bars);
+  };
+  const stop = () => {
+    clearInterval(timer); cancelAnimationFrame(frame); playing = null;
+    audio?.close(); audio = null;
+    [...eq.children].forEach(b => b.style.transform = '');
+    title.textContent = 'Music';
+    buttons.forEach(b => b.ariaPressed = false);
+  };
+  const play = name => {
+    const same = playing === name;
+    stop();
+    if (same) return;
+    audio = new AudioContext();
+    analyser = new AnalyserNode(audio, { fftSize: 128 });
+    volume = new GainNode(audio, { gain: slider.value });
+    volume.connect(analyser).connect(audio.destination);
+    playing = name; step = 0; title.textContent = name;
+    chord(); timer = setInterval(chord, 3200); bars();
+    buttons.forEach(b => b.ariaPressed = b.dataset.track === name);
+  };
+  const buttons = Object.keys(tracks).map(name => {
+    const b = make('button', { textContent: '▶  ' + name, onclick: () => play(name) });
+    b.dataset.track = name;
+    return b;
+  });
+  const slider = make('input', { type: 'range', min: 0, max: 1, step: .05, value: .7, ariaLabel: 'Volume', oninput: () => { if (volume) volume.gain.value = slider.value; } });
+  win.body.append(make('div', { className: 'scroll', style: 'display:grid;gap:10px;align-content:start' }, eq, title, ...buttons, make('button', { textContent: 'Stop', onclick: stop }), slider));
+  win.onclose(stop);
+}
+
+/* ---------- Terminal ---------- */
+function terminal() {
+  const win = createWindow('terminal', 540, 340);
+  win.body.innerHTML = '<div class="term"><div aria-live="polite">Lumen shell. Type "help".\n</div>$ <input aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false"></div>';
+  const term = $('.term', win.body), out = $('div', term), input = $('input', term);
+  const commands = {
+    help: () => 'help, apps, open <app or address>, ls, cat <file>, rm <file>, theme, date, echo, clear',
+    apps: () => Object.keys(APPS).join('  '),
+    ls: () => Object.keys(files.all()).join('\n'),
+    cat: n => Object.hasOwn(files.all(), n) ? files.all()[n] : `cat: ${n}: no such file`,
+    rm: n => { const all = files.all(); if (!Object.hasOwn(all, n)) return `rm: ${n}: no such file`; delete all[n]; files.save(all); return ''; },
+    open: t => { if (!t) return 'open what?'; Object.hasOwn(APPS, t) ? launch(t) : launch('browser', { url: t }); return ''; },
+    theme: () => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); return ''; },
+    date: () => new Date().toString(),
+    echo: t => t,
+    clear: () => { out.textContent = ''; return ''; },
+  };
+  input.onkeydown = e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const [name, ...rest] = input.value.trim().split(' ');
+    out.append(`$ ${input.value}\n`);
+    input.value = '';
+    const result = Object.hasOwn(commands, name) ? commands[name](rest.join(' ')) : name && `${name}: command not found`;
+    if (result) out.append(result + '\n');
+    term.scrollTop = term.scrollHeight;
+  };
+  term.onclick = () => getSelection().isCollapsed && input.focus();
+  input.focus();
+}
+
+/* ---------- Settings, theme, wallpaper ---------- */
+const WALLS = {
+  Aurora: ['#171433', '#3ee6c4', '#7c6cff', '#ff7ab8'],
+  Sunset: ['#3a1d4f', '#ffb36b', '#ff5d8f', '#6a5cff'],
+  Lagoon: ['#06283d', '#2dd4bf', '#3b82f6', '#a7f3d0'],
+  Midnight: ['#05060f', '#2b3a8f', '#4c1d95', '#0e7490'],
+};
+function setWall(name) {
+  (WALLS[name] || WALLS.Aurora).forEach((c, i) => $('#wall').style.setProperty('--w' + i, c));
+  store.set('wall', name);
+}
+function setTheme(theme) { document.documentElement.dataset.theme = theme; store.set('theme', theme); }
+const wallButtons = () => Object.entries(WALLS).map(([name, c]) => make('button', { textContent: name, onclick: () => setWall(name), style: `height:54px;color:#fff;text-shadow:0 1px 3px #0009;background:linear-gradient(135deg,${c[1]},${c[2]},${c[3]})` }));
+function settings() {
+  const win = createWindow('settings', 380, 360);
+  win.body.append(make('div', { className: 'scroll', style: 'display:grid;gap:10px;align-content:start' },
+    make('b', { textContent: 'Appearance' }),
+    make('div', { className: 'center' }, make('button', { textContent: 'Light', onclick: () => setTheme('light') }), make('button', { textContent: 'Dark', onclick: () => setTheme('dark') })),
+    make('b', { textContent: 'Wallpaper' }), ...wallButtons()));
+}
+
+/* ---------- App list, dock, menu bar, search ---------- */
+const APPS = {
+  files: { name: 'Files', open: filesApp }, browser: { name: 'Browser', open: browser }, notes: { name: 'Notes', open: notes },
+  calendar: { name: 'Calendar', open: calendar }, sketch: { name: 'Sketch', open: sketch }, photos: { name: 'Photos', open: photos },
+  music: { name: 'Music', open: music }, calculator: { name: 'Calculator', open: calculator }, clock: { name: 'Clock', open: clockApp },
+  terminal: { name: 'Terminal', open: terminal }, settings: { name: 'Settings', open: settings },
+};
+
+function toggleLaunchpad() {
+  const open = $('#launch');
+  if (open) return open.remove();
+  const el = make('div', { id: 'launch' }, make('div', { className: 'grid' }, ...Object.entries(APPS).map(([id, a]) =>
+    make('button', { className: 'tile', onclick: () => { el.remove(); launch(id); } }, icon(id), make('span', { textContent: a.name })))));
+  el.onclick = e => { if (!e.target.closest('.tile')) el.remove(); };
+  document.body.append(el);
+}
+
+function spotlight() {
+  if ($('dialog')) return;
+  const input = make('input', { placeholder: 'Search apps, notes or the web', ariaLabel: 'Search' });
+  const results = make('div', { style: 'display:grid;gap:4px' });
+  const d = dialog(input, results);
+  const go = run => { d.close(); run(); };
+  const draw = () => {
+    const q = input.value.trim().toLowerCase();
+    const hits = [
+      ...Object.entries(APPS).filter(([, a]) => a.name.toLowerCase().includes(q)).map(([id, a]) => [a.name, () => launch(id)]),
+      ...(q ? Object.keys(files.all()).filter(n => n.toLowerCase().includes(q)).map(n => [n, () => launch('notes', n)]) : []),
+      ...(q ? [[`Search the web for “${input.value.trim()}”`, () => launch('browser', { url: input.value.trim() })]] : []),
+    ].slice(0, 7);
+    results.replaceChildren(...hits.map(([label, run]) => make('button', { textContent: label, style: 'text-align:left', onclick: () => go(run) })));
+  };
+  input.oninput = draw;
+  input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) results.firstChild?.click(); };
+  draw();
+}
+
+const dock = $('#dock');
+const dockButton = (id, name, run) => {
+  const b = make('button', { ariaLabel: name, onclick: run }, icon(id));
+  b.dataset.name = name;
+  dock.append(b);
+  return b;
+};
+dockButton('apps', 'All apps', toggleLaunchpad);
+for (const [id, a] of Object.entries(APPS)) dockButton(id, a.name, () => { $('#launch')?.remove(); launch(id); }).dataset.app = id;
+const resize = s => [...dock.children].forEach(b => b.style.setProperty('--s', s(b) + 'px'));
+dock.onpointermove = e => {
+  if (calm || e.pointerType !== 'mouse') return;
+  resize(b => { const r = b.getBoundingClientRect(); return 46 + 26 * Math.max(0, 1 - Math.abs(e.clientX - r.x - r.width / 2) / 130) ** 1.5; });
+};
+dock.onpointerleave = () => resize(() => 46);
+
+$('#system').onclick = e => popover(e.currentTarget, [
+  item('About Lumen', () => ask('Lumen OS 2.0, a small desktop that lives in a web page.')),
+  item('Settings', () => launch('settings')), item('All apps', toggleLaunchpad),
+  item('Restart', () => location.reload()),
+]);
+$('#filemenu').onclick = e => popover(e.currentTarget, [
+  item('New browser window', () => browser()),
+  item('New note window', () => notes()),
+  item('Close window', () => front()?.close()),
+]);
+$('#windowmenu').onclick = e => popover(e.currentTarget, [
+  item('Minimize', () => front()?.minimize()), item('Zoom', () => front()?.zoom()),
+  ...[...windows].map(w => item(APPS[w.app].name + ': ' + $('b', w.el).textContent, w.focus)),
+]);
+$('#control').onclick = e => {
+  const dim = make('input', { type: 'range', min: 40, max: 100, value: 100 - $('#dim').style.opacity * 100, ariaLabel: 'Brightness' });
+  dim.oninput = () => $('#dim').style.opacity = (100 - dim.value) / 100;
+  popover(e.currentTarget, [
+    make('label', {}, 'Brightness', dim),
+    item('Switch light or dark', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')),
+    ...wallButtons(),
+  ]);
+};
+$('#search').onclick = spotlight;
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closePop(); $('#launch')?.remove(); }
+  // Inside a web page, Ctrl+K belongs to that page.
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !e.target.closest?.('.view')) { e.preventDefault(); spotlight(); }
+});
+
+const tick = () => {
+  const now = new Date();
+  $('#clock').textContent = now.toLocaleString('en', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  $('#hello time').textContent = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const h = now.getHours(), part = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  $('#hello p').textContent = `${part}. ${now.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}`;
+};
+tick(); setInterval(tick, 1000);
+setWall(store.get('wall', 'Aurora'));
+setTheme(store.get('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+</script>
+</body>
+</html>

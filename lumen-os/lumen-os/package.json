@@ -1,0 +1,16 @@
+{
+  "name": "lumen-os",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "puppeteer": "^26.3.0",
+    "ws": "^8.23.4"
+  }
+}
